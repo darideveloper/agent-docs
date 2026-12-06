@@ -23,15 +23,15 @@ Create a `requirements.txt` file in the root directory with the following depend
 ```text
 # core — PINNED. A range lets a patch day silently reintroduce a CVE; bump the
 # pin explicitly and rebuild (see [Security Baseline](./django-security-baseline.md)).
-Django==5.2.18             # Core web framework (LTS until 2028-04)
+Django==5.2.20             # Core web framework (LTS until 2028-04)
 whitenoise==6.12.0         # Static file serving for production
 gunicorn==26.2.0           # Production WSGI server
 django-cors-headers==4.9.0 # CORS handling for API access
 python-dotenv==1.2.4       # Environment variable management (only loader — do not add python-decouple)
-certifi==2026.10.19        # CA bundle — drops the compromised emSign roots (GHSA-6q48-6c7w-9gw2)
+certifi==2026.11.20        # CA bundle — drops the compromised emSign roots (GHSA-6q48-6c7w-9gw2)
 
 # db
-psycopg==3.3.6             # PostgreSQL database adapter
+psycopg==3.3.9             # PostgreSQL database adapter
 
 # images
 pillow==13.0.0             # Image processing library
@@ -45,9 +45,9 @@ pillow==13.0.0             # Image processing library
 # django-solo==2.5.1         # Singleton models for configuration (only if singletons)
 # storage (see [django-media-storage](./django-media-storage.md)):
 # django-storages==1.14.6    # Custom storage backends (S3, etc.)
-# boto3==1.35.36             # AWS SDK for Python
+# boto3==1.44.19             # AWS SDK for Python
 # testing (see [django-testing-contract](./django-testing-contract.md)):
-# selenium==4.51.0           # Browser automation for E2E tests (only testing extra, never pytest)
+# selenium==4.54.0           # Browser automation for E2E tests (only testing extra, never pytest)
 # tools:
 # requests==2.34.2           # HTTP library for external API calls
 # excel export (see excel-export guide):
@@ -62,6 +62,14 @@ pillow==13.0.0             # Image processing library
 > **`certifi` is pinned on purpose** even though `requests` pulls it transitively: an
 > unconstrained build fetches whatever CA bundle is newest (or keeps the old one in the
 > base image), so the emSign fix is not applied deterministically.
+
+> **These pins cover direct dependencies only.** `pip install -r requirements.txt` still
+> resolves `asgiref`, `sqlparse`, `urllib3`, `idna`, `botocore`… to whatever is newest that
+> day. Generate a hashed lock — `uv pip compile --python-version 3.12 --generate-hashes
+> requirements.txt -o requirements.lock` — and install it in the Dockerfile with
+> `pip install --no-cache-dir --require-hashes -r requirements.lock`. A CVE or a malicious
+> release in a transitive package otherwise enters the image unnoticed, and the OSV CI job
+> (declared pins only) stays green.
 
 ### 2. Initial Commands
 Run the following commands to initialize the environment and install dependencies:
@@ -337,8 +345,8 @@ jobs:
   env-contract-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
       - run: pip install -r requirements.txt
       - run: python manage.py check_env
@@ -829,9 +837,9 @@ Customizes the Django Unfold admin theme. Canonical override is `project/templat
 {% block extrahead %}
 {{ block.super }}
 <!-- Load markdown libraries -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/simplemde/latest/simplemde.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/simplemde@1.11.2/dist/simplemde.min.css" integrity="sha384-rQdIropf4eQBEB9SkNB4xxukYHlkyXJfKYkpVNUQOLizz+d2q0wo7zjVA2XcYSij" crossorigin="anonymous" />
 <link rel="stylesheet" href="{% static 'css/style.css' %}" />
-<script src="https://cdn.jsdelivr.net/simplemde/latest/simplemde.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/simplemde@1.11.2/dist/simplemde.min.js" integrity="sha384-83rBTICYr+FwAC+A5t0ZYsWjTcPXibCe/NBSFLAgMPkwHBvIi02EcE9OShMsGCi3" crossorigin="anonymous"></script>
 
 <!-- Load Unfold custom scripts -->
 <script src="{% static 'js/load_markdown.js' %}"></script>

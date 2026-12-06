@@ -102,7 +102,7 @@ Add to `requirements.txt`:
 
 ```
 openpyxl==3.1.5     # Excel xlsx with styling (pinned like every other dependency)
-# already required: Django==5.2.18, django-unfold==0.77.1, django-solo==2.5.1 if singletons
+# already required: Django==5.2.20, django-unfold==0.77.1, django-solo==2.5.1 if singletons
 ```
 
 Install (manual step): `pip install -r requirements.txt` or `pip install "openpyxl==3.1.5"`.

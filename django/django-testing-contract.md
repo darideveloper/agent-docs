@@ -189,7 +189,7 @@ venv
 
 ```text
 # testing
-selenium==4.51.0   # only testing extra — no pytest/pytest-django
+selenium==4.54.0   # only testing extra — no pytest/pytest-django
 ```
 
 Ensure `grep -i pytest requirements.txt` is empty (also check `requirements-dev.txt` if it exists). Never add `pytest`/`pytest-django` even to `requirements-dev.txt` — it signals endorsement.
@@ -243,13 +243,13 @@ jobs:
   test-contract-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: chmod +x .opencode/commands/guard.sh && ./.opencode/commands/guard.sh
   deps-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: google/osv-scanner-action/osv-scanner-action@v2.7.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: google/osv-scanner-action/osv-scanner-action@b1d267aea5211fa648d9d442fa64b90dbdcbdd36 # v2.7.0
         with:
           scan-args: |-
             scan
@@ -356,7 +356,7 @@ False positives avoided: import check is anchored `^\s*(import pytest|from pytes
 - [ ] Append the `IS_TESTING` security override at the **end** of `settings.py` (§2.2) — with `SECURE_SSL_REDIRECT` on, tests otherwise return `301`
 - [ ] Guard Selenium E2E tests with a browser-presence skip (§2.2) — containers have no browser
 - [ ] Add `/.venv/` to `.gitignore` (keep `.*/` + `openspec/changes/*` pair — see [django-project-setup](./django-project-setup.md) §4; verify via `git check-ignore -v .pytest_cache` and `git check-ignore -v .opencode/test`)
-- [ ] Ensure `requirements.txt` has no pytest (only `selenium==4.51.0` if needed) — `grep -i pytest` empty
+- [ ] Ensure `requirements.txt` has no pytest (only `selenium==4.54.0` if needed) — `grep -i pytest` empty
 - [ ] Add `guard.sh` + workflow **in Django project** (force-add with `git add -f`), set `test-contract-guard` required in branch protection
 - [ ] Update project docs (`django-project-setup.md` §9 etc.) — no `pytest` run instructions in `docs/**/*.md`
 - [ ] **If using OpenSpec:** create `testing-contract` spec + update `admin-list-performance` Purpose+Requirement, `openspec validate --strict` valid

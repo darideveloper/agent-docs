@@ -25,17 +25,17 @@ projects audited against the Node.js/CPython/certifi advisories of 2026-10-01 �
 
 ---
 
-## 1. Baseline (as of 2026-10-28)
+## 1. Baseline (as of 2026-10-28; pip set re-verified 2026-12-06)
 
 | Layer | Target | Why |
 |---|---|---|
-| Django | **5.2.18 LTS** | 4.2 reached EOL in 2026-04. 5.2 is supported until 2028-04. |
+| Django | **5.2.20 LTS** | 4.2 reached EOL in 2026-04. 5.2 is supported until 2028-04. |
 | CPython | **3.12.15** (`FROM python:3.12-slim`) | Same minor as every deployed project. The patch level follows the base tag — `apt upgrade` cannot bump CPython. |
-| `certifi` | **2026.10.19** | Drops the compromised emSign roots (GHSA-6q48-6c7w-9gw2). Pin it explicitly; it arrives transitively through `requests`. |
+| `certifi` | **2026.11.20** | Drops the compromised emSign roots (GHSA-6q48-6c7w-9gw2). Pin it explicitly; it arrives transitively through `requests`. |
 | Debian packages | **0 pending** | `apt-get upgrade` in the Dockerfile is the only thing that closes this. The audit found 17–32 pending packages per image. |
 | Security settings | `SECURE_SSL_REDIRECT`, `SECURE_PROXY_SSL_HEADER`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` | Env-driven, prod-safe defaults (Project Setup §6). |
 | Migrations | 0 pending after `migrate` | `showmigrations --plan` must print nothing. |
-| Dependencies | exact pins, OSV-clean | Ranges are how a CVE re-enters on a patch day. |
+| Dependencies | exact pins + hashed lock, OSV-clean | Ranges are how a CVE re-enters on a patch day; the lock is what closes the transitive half. |
 
 Anything below that table (Apache/Nginx config, PHP, Node) is out of scope for a
 Django project.
@@ -63,7 +63,10 @@ Pins are a snapshot. Repeat this whenever an advisory lands — the 2026-10 cycl
 took one afternoon for the whole fleet.
 
 1. **Bump the pins** in `requirements.txt` (`Django`, `certifi`, `pillow`, `requests`, …).
-   Never widen a range to "let pip figure it out".
+   Never widen a range to "let pip figure it out". If the project installs from
+   `requirements.lock`, regenerate it in the same commit
+   (`uv pip compile --python-version 3.12 --generate-hashes requirements.txt -o requirements.lock`);
+   an unchanged lock keeps the old transitive versions, CVE included.
 2. **Rebuild pulling the base, without cache** so the tag is re-resolved
    (`--no-cache` alone reuses the cached base — a stale `python:3.12-slim`
    once shipped 3.12.13 while the tag was already 3.12.16):

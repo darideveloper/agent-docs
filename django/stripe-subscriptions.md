@@ -14,7 +14,7 @@ version: 2026-10-28+28a9c8d
 
 # Stripe Subscriptions — Worked Example (NOT part of template)
 
-> Worked example — do not copy as template. Placeholders used throughout: `<MODEL>` (billed model, e.g. `Artist`), `<MODEL>Subscription` (e.g. `ArtistSubscription`), `<MODEL>Admin`, `<APP_LABEL>`, `<CURRENCY>` (e.g. `MXN`). Requires `stripe>=12.0.0` (see setup extras).
+> Worked example — do not copy as template. Placeholders used throughout: `<MODEL>` (billed model, e.g. `Artist`), `<MODEL>Subscription` (e.g. `ArtistSubscription`), `<MODEL>Admin`, `<APP_LABEL>`, `<CURRENCY>` (e.g. `MXN`). Requires `stripe==15.6.1` (see setup extras).
 
 How paid membership gating works in a Django dashboard. The worked example:
 a `<MODEL>` record (e.g. an `Artist`) that must hold a paying subscription to appear on the public

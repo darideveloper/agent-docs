@@ -33,7 +33,7 @@ Add the following to your `requirements.txt`:
 
 ```text
 django-storages==1.14.6
-boto3==1.35.36
+boto3==1.44.19
 ```
 
 ---
@@ -227,7 +227,7 @@ RUN SECRET_KEY=change-me-build-only-000000000000000000000000000000 \
 
 To replicate this setup in a new Django project (see [django-project-setup](./django-project-setup.md)):
 
-1.  **Install dependencies**: `pip install "django-storages==1.14.6" "boto3==1.35.36"` (already pinned in `requirements.txt`).
+1.  **Install dependencies**: `pip install "django-storages==1.14.6" "boto3==1.44.19"` (already pinned in `requirements.txt`).
 2.  **Create `storage_backends.py`**: Copy the class definitions provided above into your project's main module.
 3.  **Update `settings.py`**:
     - Add `storages` to `INSTALLED_APPS`.
