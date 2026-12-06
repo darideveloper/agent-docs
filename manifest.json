@@ -21,8 +21,7 @@
       "cloudflare-tunnel": { "files": ["django-cloudflare-tunnel.md"], "description": "Cloudflare Tunnel Setup — dev exposure, merged hosts" },
       "i18n-es-admin": { "files": ["django-i18n-es-admin.md"], "description": "Spanish Django Admin — OPT-IN Spanish variant, skip for English default" },
       "image-copy-link": { "files": ["django-image-copy-link.md"], "description": "Image Copy Link Utility — English Copy link, per-model Media" },
-      "stripe": { "files": ["stripe-account-setup.md", "stripe-subscriptions.md", "testing-stripe.md"], "description": "Stripe worked examples — subscriptions architecture, account setup, testing (do not copy as template)" },
-      "artworks-mockups": { "files": ["django-artworks-mockups.md"], "description": "Artwork Room Mockups — worked design exploration (do not copy as template)" }
+      "stripe": { "files": ["stripe-account-setup.md", "stripe-subscriptions.md", "testing-stripe.md"], "description": "Stripe worked examples — subscriptions architecture, account setup, testing (do not copy as template)" }
     }
   },
   "astro": {

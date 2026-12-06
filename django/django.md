@@ -43,7 +43,6 @@ Reusable template — English default (`en-us`, `America/Mexico_City`). Placehol
 *   [Stripe Subscriptions Architecture](./stripe-subscriptions.md)
 *   [Stripe Account Setup & Checklist](./stripe-account-setup.md)
 *   [Testing Stripe Subscriptions](./testing-stripe.md)
-*   [Artwork Room Mockups (Design Exploration)](./django-artworks-mockups.md)
 
 Mermaid Diagram Generation — see https://github.com/darideveloper/agent-docs (vault pointer, no vendored doc).
 
