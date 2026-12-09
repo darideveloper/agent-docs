@@ -34,6 +34,7 @@ Reusable template — English default (`en-us`, `America/Mexico_City`). Placehol
 *   [Bruno API Client Guide](./django-bruno.md) — `/api/` collections
 *   [Local Development & Subdomain Setup](./django-local-subdomain-setup.md) — portless + `dev.sh`
 *   [Git Worktrees + Portless (Django)](./django-worktrees.md) — one checkout per branch, sibling `.localhost` URLs, `worktree-new/done.sh`
+*   [Prod Database from Local (SSH Tunnel)](./django-prod-db-tunnel.md) — loopback tunnel + `.env.{ENV}.local` + `dev.sh` pass-through; no DB port published
 *   [Cloudflare Tunnel Setup](./django-cloudflare-tunnel.md) — dev exposure, merged hosts
 *   [Spanish Django Admin](./django-i18n-es-admin.md) — OPT-IN Spanish variant, skip for English default
 *   [Image Copy Link Utility](./django-image-copy-link.md) — English `Copy link`, per-model `Media`

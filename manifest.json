@@ -18,6 +18,7 @@
       "bruno": { "files": ["django-bruno.md"], "description": "Bruno API Client — /api/ collections" },
       "local-subdomain": { "files": ["django-local-subdomain-setup.md"], "description": "Local Development & Subdomain Setup — portless + dev.sh" },
       "worktrees": { "files": ["django-worktrees.md"], "description": "Git Worktrees + Portless (Django) — one checkout per branch" },
+      "prod-db-tunnel": { "files": ["django-prod-db-tunnel.md"], "description": "Prod Database from Local (SSH Tunnel) — loopback tunnel + .env.{ENV}.local + dev.sh pass-through; no DB port published" },
       "cloudflare-tunnel": { "files": ["django-cloudflare-tunnel.md"], "description": "Cloudflare Tunnel Setup — dev exposure, merged hosts" },
       "i18n-es-admin": { "files": ["django-i18n-es-admin.md"], "description": "Spanish Django Admin — OPT-IN Spanish variant, skip for English default" },
       "image-copy-link": { "files": ["django-image-copy-link.md"], "description": "Image Copy Link Utility — English Copy link, per-model Media" },
