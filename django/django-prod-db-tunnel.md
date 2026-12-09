@@ -10,7 +10,7 @@ tags:
 type: resource
 status: active
 source: templates://django/django-prod-db-tunnel.md
-version: 2026-12-09
+version: 2026-12-09+755edf9
 ---
 
 # Prod Database from Local (SSH Tunnel)
@@ -24,6 +24,9 @@ This guide assumes the Coolify DB tunnel skill
 [Local Development & Subdomain Setup](./django-local-subdomain-setup.md) for
 portless/`dev.sh` and [Project Setup](./django-project-setup.md) for the
 `.env` conventions.
+
+Also needed on the machine: `tmux`, `portless` with its proxy running and CA
+trusted, and ssh access to the VPS tailnet host.
 
 ---
 
@@ -121,9 +124,9 @@ shell / container env     (beats the non-local files)
 Consequences worth internalizing:
 
 - **Any** `manage.py` command gets the prod tunnel endpoint, with no wrapper.
-- In the container, `.env.{ENV}.local` does not exist (`.dockerignore`), so
-  Coolify's runtime `DB_*` still beat `.env.prod` (that load uses
-  `override=False`) and production is untouched.
+- In the container the file is absent — `.env*` is untracked in a git build and
+  excluded by `.dockerignore` — so Coolify's runtime `DB_*` still beat
+  `.env.prod` (that load uses `override=False`) and production is untouched.
 - Exported shell variables cannot override the local file. The file is the
   source of truth; do not mix the two mental models.
 
@@ -137,14 +140,19 @@ DB_PORT=9001
 DB_TUNNEL_CONTAINER=<coolify-container-id-or-name>
 DB_TUNNEL_DB=<database-name>
 
+# optional: only when the app is served through portless
 HOST=https://<project>.localhost
 ALLOWED_HOSTS=<project>.localhost,127.0.0.1,localhost
 CSRF_TRUSTED_ORIGINS=https://<project>.localhost
 USE_X_FORWARDED_HOST=true
 ```
 
-`DB_TUNNEL_*` is read only by the runner (section 5); Django ignores it. Keeping
-the container and database here means the tracked `dev.sh` stays generic.
+Only the host/port (and the portless block) are overridden here; `DB_NAME`,
+`DB_USER` and the password still come from `.env.prod`.
+
+`DB_TUNNEL_*` are read only by the runner (section 5); Django ignores them.
+Keeping the container and database here means the tracked `dev.sh` stays
+generic.
 
 Create it once per machine, per project. Losing it must be loud, never a silent
 fallback to the dead public host — the runner checks for it.
@@ -191,6 +199,14 @@ elif "postgresql" in (os.environ.get("DB_ENGINE") or ""):
 A stale tunnel now fails in seconds with `Connection refused`/timeout instead of
 freezing the terminal for minutes. Costs nothing in production.
 
+Two more knobs matter once a tunnel is involved:
+
+- `CONN_MAX_AGE` must stay `0` (or a few seconds). Pooled connections outlive a
+  sleeping tunnel; every request then fails until the process restarts.
+- `sslmode`: libpq's default `prefer` works through the tunnel (the handshake
+  attempt falls back). The tunnel skill suggests `disable` for local use — never
+  force it globally if the managed database requires TLS.
+
 ---
 
 ## 4. Layer 2 — the tunnel
@@ -202,8 +218,8 @@ db-connect up <container> [--db <database>]
 ```
 
 1. resolves the container in the Coolify Docker inventory;
-2. reads the container's own `POSTGRES_USER/PASSWORD/DB` environment (never
-   Coolify's encrypted store);
+2. reads the container's own Postgres variables (`POSTGRES_USER`, its password,
+   `POSTGRES_DB`) — never Coolify's encrypted store;
 3. picks a loopback port in `9000–9099` (`9000` and `9090` skipped by convention);
 4. runs `ssh -N -L 127.0.0.1:<port>:<container-ip>:5432 <vps-tailnet-host>`;
 5. asserts the listener is loopback-only and kills it otherwise;
@@ -216,7 +232,8 @@ is `127.0.0.1` on the laptop, and the tunnel dies with the ssh process.
 
 1. `--port N`
 2. the `:port` in `DATABASE_URL` / `DB_URL`, or `DB_PORT` / `POSTGRES_PORT` /
-   `PGPORT` inside `.env`, `.env.local`, `.env.dev`, `.env.development`
+   `PGPORT` / `DATABASE_PORT`, read from `.env`, `.env.local`, `.env.dev`,
+   `.env.development`
 3. the host side of the db `ports:` mapping in `docker-compose*.yml`
 4. `DATABASES['default']['PORT']` in `settings*.py`
 
@@ -278,9 +295,9 @@ Rules it enforces:
   editing a file);
 - `ENV=prod` → validates `.venv`, `.env.prod.local`, `DB_TUNNEL_*`, then opens
   or reattaches the tunnel;
-- **prints the target before doing anything**
-  (`prod DB 127.0.0.1:9001/services via tunnel`) so nobody migrates prod by
-  accident;
+- **prints the target before starting the server or running any `manage.py`
+  command** (`prod DB 127.0.0.1:9001/services via tunnel`) so nobody migrates
+  prod by accident;
 - arguments → foreground `manage.py`, no tmux/proxy;
 - no arguments → server under tmux + portless, dynamic port, attach or
   reattach by session name `<project>_dev`.
@@ -299,25 +316,37 @@ DB_TUNNEL=~/.agents/skills/coolify-db-tunnel/scripts/db-connect
 env_get() { sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" 2>/dev/null | tail -1 | tr -d '\r'; }
 
 ENV_NAME="${ENV:-$(env_get .env ENV)}"
-[ -n "$ENV_NAME" ] || { echo "dev.sh: no ENV in .env" >&2; exit 1; }
-[ -x .venv/bin/python ] || { echo "dev.sh: .venv/bin/python missing" >&2; exit 1; }
+[ -n "$ENV_NAME" ] || { echo "dev.sh: no ENV in .env and none exported" >&2; exit 1; }
+
+PY=.venv/bin/python
+[ -x "$PY" ] || PY=venv/bin/python
+[ -x "$PY" ] || { echo "dev.sh: no .venv or venv python" >&2; exit 1; }
 
 if [ "$ENV_NAME" = "prod" ]; then
-    [ -f .env.prod.local ] || { echo "dev.sh: .env.prod.local missing" >&2; exit 1; }
+    if [ ! -f .env.prod.local ]; then
+        echo "dev.sh: .env.prod.local missing; it must point DB_* at the tunnel:" >&2
+        printf '  DB_HOST=127.0.0.1\n  DB_PORT=<port>\n  DB_TUNNEL_CONTAINER=<container>\n  DB_TUNNEL_DB=<database>\n' >&2
+        exit 1
+    fi
     container=$(env_get .env.prod.local DB_TUNNEL_CONTAINER)
     db_name=$(env_get .env.prod.local DB_TUNNEL_DB)
+    db_name=${db_name:-$(env_get .env.prod DB_NAME)}
     db_host=$(env_get .env.prod.local DB_HOST)
     db_port=$(env_get .env.prod.local DB_PORT)
+    if [ -z "$container" ] || [ -z "$db_name" ]; then
+        echo "dev.sh: DB_TUNNEL_CONTAINER / DB_TUNNEL_DB missing in .env.prod.local" >&2
+        exit 1
+    fi
     if ! out=$("$DB_TUNNEL" up "$container" --db "$db_name" 2>&1); then
         printf '%s\n' "$out" >&2; echo "dev.sh: could not open the tunnel" >&2; exit 1
     fi
-    TARGET="prod DB ${db_host}:${db_port}/${db_name} via tunnel"
+    TARGET="prod DB ${db_host:-127.0.0.1}:${db_port:-9001}/${db_name} via tunnel"
 else
     TARGET="${ENV_NAME} DB $(env_get ".env.$ENV_NAME" DB_NAME)"
 fi
 echo "dev.sh: $TARGET"
 
-[ "$#" -gt 0 ] && exec .venv/bin/python manage.py "$@"
+[ "$#" -gt 0 ] && exec "$PY" manage.py "$@"
 
 PORT=${PORT:-8000}
 while ss -tuln | grep -q ":$PORT "; do PORT=$((PORT + 1)); done
@@ -325,9 +354,15 @@ while ss -tuln | grep -q ":$PORT "; do PORT=$((PORT + 1)); done
 if tmux has-session -t "$SESSION" 2>/dev/null; then exec tmux attach -t "$SESSION"; fi
 
 PORTLESS=$(command -v portless || true)
-[ -n "$PORTLESS" ] && "$PORTLESS" proxy start >/dev/null 2>&1 || true
+if [ -n "$PORTLESS" ]; then
+    "$PORTLESS" proxy start >/dev/null 2>&1 || true
+    if ! ss -tln | grep -q ':443 '; then
+        echo "dev.sh: portless is not on :443, URLs will carry a port. One-time:"
+        echo '  portless proxy stop && sudo env "PATH=$PATH" portless proxy start && sudo env "PATH=$PATH" portless trust'
+    fi
+fi
 
-SERVE=".venv/bin/python manage.py runserver $PORT"
+SERVE="$PY manage.py runserver $PORT"
 [ -n "$PORTLESS" ] && SERVE="$PORTLESS $PROJECT --app-port $PORT -- $SERVE"
 
 tmux new-session -d -s "$SESSION" -n 'django' -c "$PWD" \
@@ -336,9 +371,9 @@ tmux select-window -t "$SESSION:0"
 exec tmux attach -t "$SESSION"
 ```
 
-Add the `:443` warning from
-[Local Development & Subdomain Setup](./django-local-subdomain-setup.md) if the
-team also uses portless without sudo.
+This mirrors the working script: the `DB_TUNNEL_DB` fallback, the loud
+`.env.prod.local` validation and the `:443` warning are all part of it, not
+optional extras.
 
 ### 5.3 Global shim (optional)
 
@@ -363,7 +398,7 @@ Then `dev`, `dev migrate`, `dev shell -c "..."` work from any subdirectory.
 |------|---------|-------|
 | `project/settings.py` | yes | env chain, host/CSRF, `connect_timeout` |
 | `dev.sh` | yes | runner |
-| `.dockerignore` | yes | **`.env*`** — mandatory, see section 9 |
+| `.dockerignore` | yes | **`.env*`** — mandatory, see section 11 |
 | `.env.dev.example`, `.env.prod.example` | yes | key parity, placeholders only |
 | `.env`, `.env.prod`, `.env.dev`, `.env.*.local` | no | values, secrets, tunnel endpoint |
 | `~/.local/bin/dev` | no | global shim |
@@ -408,7 +443,7 @@ Bare commands are fine once the tunnel is up; the runner is the safe default.
 4. **Create `.env.prod.local`** — `DB_*` loopback + `DB_TUNNEL_*` + host/CSRF.
 5. **Copy `dev.sh`** — no project values inside; everything comes from the local
    file.
-6. **Add `.dockerignore` with `.env*`** — required, not optional (section 9).
+6. **Add `.dockerignore` with `.env*`** — required, not optional (section 11).
 7. **Update both `.example` files** — the repo rule is parity: every
    `os.getenv` key exists in `.env.dev.example` and `.env.prod.example`
    ([Project Setup](./django-project-setup.md) §5).
@@ -420,7 +455,7 @@ Bare commands are fine once the tunnel is up; the runner is the safe default.
 
 | Check | Expected |
 |-------|----------|
-| `python manage.py check` | no issues, `HOST` = the portless URL |
+| `python manage.py check` | no issues; `HOST` is the portless URL when the local file sets it |
 | `python manage.py migrate --check` | connects in ~1 s; exit 1 only if migrations are pending |
 | `python manage.py shell -c "...settings_dict..."` | `HOST=127.0.0.1`, `PORT=<tunnel>`, `OPTIONS={'connect_timeout': 5}` |
 | tunnel down → same command | `Connection refused` in < 5 s |
@@ -484,13 +519,13 @@ Bare commands are fine once the tunnel is up; the runner is the safe default.
 | Item | Value |
 |------|-------|
 | Project | `services` (`https://services.localhost`) |
-| Container | `<coolify-container>` (holds `services` + a test database) |
+| Container | `<coolify-container>` (id omitted here; project-private) — holds `services` + a test database |
 | `--db` | `services` |
 | Tunnel port | `9001` |
 | Local file | `.env.prod.local` (loopback + `DB_TUNNEL_*` + portless host) |
 | Runner | `dev` (no args) / `dev migrate` (foreground) |
 | Dev mode | `ENV=dev dev` → sqlite, no tunnel |
 
-Same pattern is pending for sibling projects; each needs its own container,
-database name and port. Nothing in `dev.sh` or `settings.py` is
-project-specific, so the copy is mechanical.
+Nothing in `dev.sh` or `settings.py` is project-specific, so copying the pattern
+to another project is mechanical; the real container and database values live in
+that project's `.env.prod.local` and runbook.
